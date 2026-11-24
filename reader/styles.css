@@ -1,0 +1,325 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --toolbar-bg: #f5f5f7;
+  --border: #e0e0e0;
+  --accent: #4f7cff;
+  --sidebar-bg: rgba(255,255,255,0.18);
+  --sidebar-fg: #1a1a1a;
+  --pill-bg: #eef1ff;
+  --dropdown-bg: #ffffff;
+  --shadow: 0 4px 20px rgba(0,0,0,0.12);
+}
+html.dark {
+  --bg: #000000;
+  --fg: #f0f0f0;
+  --toolbar-bg: #111111;
+  --border: #2a2a2a;
+  --accent: #6b93ff;
+  --sidebar-bg: rgba(0,0,0,0.45);
+  --sidebar-fg: #f0f0f0;
+  --pill-bg: #1a1a2e;
+  --dropdown-bg: #1a1a1a;
+  --shadow: 0 4px 20px rgba(0,0,0,0.6);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  overflow: hidden;
+}
+
+#toolbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+  backdrop-filter: blur(8px);
+}
+.tb-left, .tb-center, .tb-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-left { flex: 1 1 0; }
+.tb-center { flex: 0 0 auto; }
+.tb-right { flex: 1 1 0; justify-content: flex-end; }
+
+.icon-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  border-radius: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.icon-btn:hover { background: rgba(127,127,127,0.15); }
+.book-title {
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40vw;
+}
+.pill {
+  background: var(--pill-bg);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: default;
+}
+.zoom-wrap { position: relative; }
+.zoom-btn { min-width: 64px; }
+.dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  max-height: 300px;
+  overflow-y: auto;
+  z-index: 200;
+  padding: 4px;
+  min-width: 90px;
+}
+.dropdown.hidden { display: none; }
+.dropdown button {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--fg);
+  padding: 6px 10px;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.dropdown button:hover { background: rgba(127,127,127,0.15); }
+.dropdown button.active { background: var(--accent); color: #fff; }
+
+.sidebar {
+  position: fixed;
+  top: 52px;
+  left: 0;
+  bottom: 0;
+  width: 340px;
+  max-width: 85vw;
+  background: var(--sidebar-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-right: 1px solid var(--border);
+  z-index: 90;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  color: var(--sidebar-fg);
+}
+.sidebar.open { transform: translateX(0); }
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.toc { overflow-y: auto; padding: 8px 0; flex: 1; }
+.toc-item {
+  display: block;
+  padding: 8px 16px;
+  color: var(--sidebar-fg);
+  text-decoration: none;
+  font-size: 14px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toc-item:hover { background: rgba(127,127,127,0.15); }
+.toc-item.active {
+  border-left-color: var(--accent);
+  background: rgba(79,124,255,0.12);
+  font-weight: 600;
+}
+.toc-item.level-1 { padding-left: 16px; }
+.toc-item.level-2 { padding-left: 32px; font-size: 13px; }
+.toc-item.level-3 { padding-left: 48px; font-size: 12px; }
+
+.content {
+  position: fixed;
+  top: 52px;
+  left: 0; right: 0; bottom: 0;
+  overflow-y: auto;
+  padding: 24px;
+  background: var(--bg);
+}
+.content.hidden { display: none; }
+.book {
+  max-width: 760px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+.book section.chapter {
+  margin-bottom: 2em;
+  padding-bottom: 1em;
+  border-bottom: 1px dashed var(--border);
+}
+.book section.chapter:last-child { border-bottom: none; }
+
+.dropzone {
+  position: fixed;
+  top: 52px; left: 0; right: 0; bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+.dropzone.hidden { display: none; }
+.dropzone-inner {
+  text-align: center;
+  padding: 40px;
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  max-width: 480px;
+}
+.dropzone.dragover { background: rgba(79,124,255,0.08); }
+.drop-icon { font-size: 56px; margin-bottom: 12px; }
+.primary-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 15px;
+  cursor: pointer;
+  margin-top: 12px;
+}
+.primary-btn:hover { opacity: 0.9; }
+
+.copy-popup {
+  position: fixed;
+  z-index: 300;
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+}
+.copy-popup.hidden { display: none; }
+.copy-popup button {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+/* Dark mode override for EPUB content */
+html.dark .book,
+html.dark .book * {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+html.dark .book img,
+html.dark .book svg,
+html.dark .book canvas,
+html.dark .book video {
+  filter: none !important;
+}
+/* keep image visibility */
+html.dark .book img { opacity: 1; }
+
+/* Light: basic readability */
+.book img { max-width: 100%; height: auto; }
+
+/* scrollbar */
+.content::-webkit-scrollbar { width: 10px; }
+.content::-webkit-scrollbar-thumb { background: rgba(127,127,127,0.4); border-radius: 5px; }
+
+/* Settings pane (right) */
+.settings-pane {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  width: 340px;
+  max-width: 85vw;
+  background: var(--sidebar-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-left: 1px solid var(--border);
+  z-index: 90;
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  color: var(--sidebar-fg);
+}
+.settings-pane.open { transform: translateX(0); }
+.settings-body { padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.settings-body label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.settings-body select, .settings-body input[type="range"] { width: 100%; }
+.settings-body select { padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--dropdown-bg); color: var(--fg); }
+
+/* Copy popup two buttons */
+.copy-popup { display: flex; gap: 6px; }
+.copy-popup button { padding: 6px 10px; font-size: 12px; }
+
+/* Floating read controls */
+.read-controls {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--dropdown-bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  padding: 6px 10px;
+  z-index: 150;
+}
+.read-controls.hidden { display: none; }
+.read-controls button {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  border-radius: 50%;
+  width: 34px; height: 34px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.read-controls button:hover { background: rgba(127,127,127,0.15); }
+.rc-status { font-size: 12px; color: var(--fg); margin-left: 6px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Read-aloud highlight (CSS Custom Highlight) */
+::highlight(read-aloud) { background-color: #ffeb3b; color: #000; }
+html.dark ::highlight(read-aloud) { background-color: #7a6a00; color: #fff; }

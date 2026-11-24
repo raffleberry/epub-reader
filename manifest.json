@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "EPUB Reader",
+  "version": "1.0.0",
+  "description": "Read EPUB books in a single continuous scroll.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "EPUB Reader",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "web_accessible_resources": [],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy3FLMqGA4RyMwfdN3HsMoI0umi4rt/7c+5Hko/KRNkm2tCBU65v88A6u4gFBNbCMeFuovqqoodeDiDdF5wUuE/Rmxaa3xlV85Cl/OQFuiyV30bvwKAyt4KRIqH118cNpeGxq6XFDXfWmwN0nxOE/QDhoHWDLwNibuaIYzaq7S4djLoB5BTh9cWST6l6TacY+cd1lE9T7EDufHvezCkKePbxh3rTFb2oBVZwVw0ewEuz9Hzs5pqCSOcATr0mWWVmpNN4Lc90z0nL6WXZNZ365UctE8aVKO5IEzW8xaUdD3z4PEQzG/OE5dfXcoZY0Tu0J7jwwoiCApk9gW92D2h/B6wIDAQAB"
+}

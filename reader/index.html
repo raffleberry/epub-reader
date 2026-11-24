@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EPUB Reader</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="toolbar">
+    <div class="tb-left">
+      <button id="hamburger" class="icon-btn" aria-label="Contents">☰</button>
+      <span id="book-title" class="book-title"></span>
+    </div>
+    <div class="tb-center">
+      <button id="progress-pill" class="pill" title="Current chapter / total">0|0</button>
+      <div class="zoom-wrap">
+        <button id="zoom-btn" class="icon-btn zoom-btn" aria-haspopup="true">100%</button>
+        <div id="zoom-menu" class="dropdown hidden"></div>
+      </div>
+      <button id="dark-toggle" class="icon-btn" aria-label="Toggle dark mode">🌙</button>
+    </div>
+    <div class="tb-right">
+      <button id="settings-btn" class="icon-btn" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>Contents</span>
+      <button id="sidebar-close" class="icon-btn">×</button>
+    </div>
+    <nav id="toc" class="toc"></nav>
+  </aside>
+
+  <aside id="settings-pane" class="settings-pane">
+    <div class="sidebar-header">
+      <span>Settings</span>
+      <button id="settings-close" class="icon-btn">×</button>
+    </div>
+    <div class="settings-body">
+      <label>Voice
+        <select id="voice-select"></select>
+      </label>
+      <label>Rate
+        <input type="range" id="rate-range" min="0.5" max="2" step="0.1" value="1" />
+        <span id="rate-val">1.0</span>
+      </label>
+      <label>Pitch
+        <input type="range" id="pitch-range" min="0.5" max="2" step="0.1" value="1" />
+        <span id="pitch-val">1.0</span>
+      </label>
+      <label>Volume
+        <input type="range" id="volume-range" min="0" max="1" step="0.1" value="1" />
+        <span id="volume-val">1.0</span>
+      </label>
+    </div>
+  </aside>
+
+  <div id="dropzone" class="dropzone">
+    <div class="dropzone-inner">
+      <div class="drop-icon">📖</div>
+      <h1>EPUB Reader</h1>
+      <p>Drag &amp; drop an <code>.epub</code> file here, or</p>
+      <button id="open-file-btn" class="primary-btn">Open file…</button>
+      <input type="file" id="file-input" accept=".epub,application/epub+zip" hidden />
+    </div>
+  </div>
+
+  <main id="content" class="content hidden">
+    <div id="book" class="book"></div>
+  </main>
+
+  <div id="copy-popup" class="copy-popup hidden">
+    <button id="copy-btn">Copy</button>
+    <button id="read-aloud-btn">Read aloud from here</button>
+  </div>
+
+  <div id="read-controls" class="read-controls hidden">
+    <button id="rc-prev" title="Previous sentence">⏮</button>
+    <button id="rc-play" title="Play/Pause">▶</button>
+    <button id="rc-next" title="Next sentence">⏭</button>
+    <button id="rc-recenter" title="Recenter view">⊙</button>
+    <button id="rc-stop" title="Stop">■</button>
+    <span id="rc-status" class="rc-status"></span>
+  </div>
+
+  <script src="../lib/jszip.min.js"></script>
+  <script src="../lib/floating-ui.core.min.js"></script>
+  <script src="../lib/floating-ui.dom.min.js"></script>
+  <script src="reader.js"></script>
+</body>
+</html>
