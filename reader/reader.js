@@ -17,10 +17,12 @@
     file: null,
     settingsOpen: false,
     readAloud: null, // {items, index, speaking, paused}
+    follow: false, // auto-follow highlighted sentence
     voiceName: "",
     rate: 1,
     pitch: 1,
     volume: 1,
+    readUnit: "sentence", // "sentence" | "paragraph"
   };
 
   // ---------- storage helpers ----------
@@ -35,13 +37,15 @@
 
   // ---------- init prefs ----------
   async function loadPrefs() {
-    const p = await storageGet(["zoom", "dark", "voiceName", "rate", "pitch", "volume"]);
+    const p = await storageGet(["zoom", "dark", "voiceName", "rate", "pitch", "volume", "follow", "readUnit"]);
     if (typeof p.zoom === "number") state.zoom = p.zoom;
     if (typeof p.dark === "boolean") state.dark = p.dark;
     if (typeof p.voiceName === "string") state.voiceName = p.voiceName;
     if (typeof p.rate === "number") state.rate = p.rate;
     if (typeof p.pitch === "number") state.pitch = p.pitch;
     if (typeof p.volume === "number") state.volume = p.volume;
+    if (typeof p.follow === "boolean") state.follow = p.follow;
+    if (typeof p.readUnit === "string") state.readUnit = p.readUnit;
     applyZoom();
     applyDark();
   }
@@ -683,13 +687,21 @@
     bindSlider("#rate-range", "#rate-val", "rate");
     bindSlider("#pitch-range", "#pitch-val", "pitch");
     bindSlider("#volume-range", "#volume-val", "volume");
+    const ruSel = $("#read-unit-select");
+    if (ruSel) {
+      ruSel.value = state.readUnit;
+      ruSel.addEventListener("change", async (e) => {
+        state.readUnit = e.target.value;
+        await saveSpeechPrefs();
+      });
+    }
 
     // read controls
-    $("#rc-play").addEventListener("click", togglePlayPause);
-    $("#rc-prev").addEventListener("click", prevSentence);
-    $("#rc-next").addEventListener("click", nextSentence);
-    $("#rc-stop").addEventListener("click", stopReadAloud);
-    $("#rc-recenter").addEventListener("click", recenterReadAloud);
+    $("#rc-play").addEventListener("click", () => { ttsLog("button: play/pause"); togglePlayPause(); });
+    $("#rc-prev").addEventListener("click", () => { ttsLog("button: prev"); prevSentence(); });
+    $("#rc-next").addEventListener("click", () => { ttsLog("button: next"); nextSentence(); });
+    $("#rc-stop").addEventListener("click", () => { ttsLog("button: stop"); stopReadAloud(); });
+    $("#rc-recenter").addEventListener("click", () => { ttsLog("button: follow toggle"); toggleFollowRead(); });
 
     // voices
     if (window.speechSynthesis) {
@@ -744,13 +756,80 @@
     $("#rate-val").textContent = Number(state.rate).toFixed(1);
     $("#pitch-val").textContent = Number(state.pitch).toFixed(1);
     $("#volume-val").textContent = Number(state.volume).toFixed(1);
+    const ruSel2 = $("#read-unit-select");
+    if (ruSel2) ruSel2.value = state.readUnit;
   }
 
   async function saveSpeechPrefs() {
-    await storageSet({ voiceName: state.voiceName, rate: state.rate, pitch: state.pitch, volume: state.volume });
+    await storageSet({ voiceName: state.voiceName, rate: state.rate, pitch: state.pitch, volume: state.volume, follow: state.follow, readUnit: state.readUnit });
   }
 
   // ---------- read aloud ----------
+  function collectItemsFromSelection(sel) {
+    if (state.readUnit === "paragraph") return collectParagraphsFromSelection(sel);
+    return collectSentencesFromSelection(sel);
+  }
+
+  const PARAGRAPH_SELECTOR = "p, h1, h2, h3, h4, h5, h6, li, blockquote, pre, td, th, figcaption, dt, dd";
+
+  function leafParagraphContainers() {
+    const all = Array.from($("#book").querySelectorAll(PARAGRAPH_SELECTOR));
+    return all.filter((el) => {
+      // must contain text
+      if (!el.textContent || !el.textContent.trim()) return false;
+      // no descendant that is also a container
+      if (el.querySelector(PARAGRAPH_SELECTOR)) return false;
+      // no ancestor (within book) that is a container
+      let parent = el.parentElement;
+      while (parent && parent !== $("#book")) {
+        if (parent.matches && parent.matches(PARAGRAPH_SELECTOR)) return false;
+        parent = parent.parentElement;
+      }
+      return true;
+    });
+  }
+
+  function collectParagraphsFromSelection(sel) {
+    const items = [];
+    if (!sel || !sel.rangeCount) return items;
+    const range = sel.getRangeAt(0);
+    const containers = leafParagraphContainers();
+    if (containers.length === 0) return items;
+
+    // find the container that holds the selection start
+    const startNode = range.startContainer;
+    let startBlock = (startNode.nodeType === 3) ? startNode.parentElement : startNode;
+    while (startBlock && startBlock !== $("#book") && containers.indexOf(startBlock) < 0) {
+      startBlock = startBlock.parentElement;
+    }
+    if (containers.indexOf(startBlock) < 0) {
+      // find first container following startNode
+      startBlock = containers.find((c) => {
+        try { return !!(startNode.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }
+        catch (e) { return false; }
+      }) || containers[0];
+    }
+    const startIndex = Math.max(0, containers.indexOf(startBlock));
+
+    for (let i = startIndex; i < containers.length; i++) {
+      const container = containers[i];
+      let r, text;
+      if (i === startIndex) {
+        r = document.createRange();
+        r.setStart(range.startContainer, range.startOffset);
+        r.setEndAfter(container);
+        text = r.toString().trim();
+      } else {
+        r = document.createRange();
+        r.selectNodeContents(container);
+        text = r.toString().trim();
+        if (!text) text = (container.textContent || "").trim();
+      }
+      if (text) items.push({ text, range: r });
+    }
+    return items.filter((it) => it.text && it.text.trim().length > 0);
+  }
+
   function collectSentencesFromSelection(sel) {
     const items = [];
     if (!sel || !sel.rangeCount) return items;
@@ -842,9 +921,14 @@
     hl.clear();
     if (item) {
       try {
-        const r = new Range();
-        r.setStart(item.node, Math.max(0, Math.min(item.start, item.node.nodeValue.length)));
-        r.setEnd(item.node, Math.max(0, Math.min(item.end, item.node.nodeValue.length)));
+        let r;
+        if (item.range) {
+          r = item.range.cloneRange ? item.range.cloneRange() : item.range;
+        } else {
+          r = new Range();
+          r.setStart(item.node, Math.max(0, Math.min(item.start, item.node.nodeValue.length)));
+          r.setEnd(item.node, Math.max(0, Math.min(item.end, item.node.nodeValue.length)));
+        }
         hl.add(r);
       } catch (e) {}
     }
@@ -857,21 +941,79 @@
     $("#read-controls").classList.add("hidden");
   }
 
+  // ---------- read aloud debug logging ----------
+  const TTS_DEBUG = true; // set false to silence these logs
+  function ttsLog(msg, data) {
+    if (!TTS_DEBUG) return;
+    const base = {
+      spk: window.speechSynthesis ? window.speechSynthesis.speaking : null,
+      pausd: window.speechSynthesis ? window.speechSynthesis.paused : null,
+      idx: state.readAloud ? state.readAloud.index : null,
+      len: state.readAloud ? state.readAloud.items.length : null,
+      vis: document.visibilityState,
+    };
+    if (data) Object.assign(base, data);
+    console.log("[readAloud] " + msg, base);
+  }
+
+  // ---------- Media Session API integration ----------
+  function setMediaPlaybackState(s) {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.playbackState = s; } catch (e) {}
+  }
+  function updateMediaSessionMetadata() {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      // artwork omitted: chrome-extension:// URLs aren't allowed as MediaImage src
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: state.title || "EPUB Reader",
+        artist: "Read aloud",
+        album: state.title || "",
+        artwork: [],
+      });
+    } catch (e) {}
+  }
+  function setupMediaSession() {
+    if (!("mediaSession" in navigator)) return;
+    const handlers = [
+      ["play", () => { ttsLog("mediaSession: play"); const ra = state.readAloud; if (!ra) return; if (ra.paused) resumeReadAloud(); else if (!window.speechSynthesis.speaking) speakIndex(ra.index); }],
+      ["pause", () => { ttsLog("mediaSession: pause"); pauseReadAloud(); }],
+      ["nexttrack", () => { ttsLog("mediaSession: nexttrack"); nextSentence(); }],
+      ["previoustrack", () => { ttsLog("mediaSession: previoustrack"); prevSentence(); }],
+      ["stop", () => { ttsLog("mediaSession: stop"); stopReadAloud(); }],
+    ];
+    for (const [action, handler] of handlers) {
+      try { navigator.mediaSession.setActionHandler(action, handler); } catch (e) {}
+    }
+  }
+
   function startReadAloudFromSelection(sel) {
-    // validate voice
-    const voice = getSelectedVoice();
-    const items = collectSentencesFromSelection(sel);
-    if (items.length === 0) return;
+    // validate voice; auto-pick a default if none chosen so first load plays
+    let voice = getSelectedVoice();
+    if (!voice && window.speechSynthesis) {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length) {
+        voice = voices[0];
+        state.voiceName = voice.name;
+        saveSpeechPrefs();
+      }
+    }
+    const items = collectItemsFromSelection(sel);
+    if (items.length === 0) { ttsLog("start: no items"); return; }
+    ttsLog("start", { items: items.length, voice: voice ? voice.name : "(none)" });
     // cancel any existing
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     state.readAloud = { items, index: 0, speaking: false, paused: false };
+    updateMediaSessionMetadata();
     showReadControls();
+    syncFollowButton();
     updateReadStatus();
     if (!voice) {
-      // nudge: open settings, keep paused
+      // no voices available at all; nudge settings and keep paused
       toggleSettings(true);
       state.readAloud.paused = true;
       $("#rc-play").textContent = "▶";
+      setMediaPlaybackState("paused");
       return;
     }
     speakIndex(0);
@@ -882,16 +1024,20 @@
     if (!ra) return;
     if (i < 0) i = 0;
     if (i >= ra.items.length) {
+      ttsLog("speakIndex: end reached -> stopReadAloud", { i, len: ra.items.length });
       stopReadAloud();
       return;
     }
+    ttsLog("speakIndex", { i, len: ra.items.length });
     ra.index = i;
     ra.paused = false;
     ra.speaking = true;
     const item = ra.items[i];
     setReadHighlight(item);
     updateReadStatus();
+    followReadHighlight();
     const u = new SpeechSynthesisUtterance(item.text);
+    u.itemIndex = i; // tag utterance so stale end events can be ignored
     const voice = getSelectedVoice();
     if (voice) u.voice = voice;
     u.rate = state.rate;
@@ -899,38 +1045,45 @@
     u.volume = state.volume;
     u.onend = () => {
       const cur = state.readAloud;
-      if (!cur || cur.paused) return;
+      ttsLog("onend", { utteranceIdx: u.itemIndex });
+      // ignore end events from utterances that were replaced or stopped
+      if (!cur || cur.paused || cur.index !== u.itemIndex) {
+        ttsLog("onend: ignored (stale/paused)", { curIdx: cur ? cur.index : null, curPaused: cur ? cur.paused : null });
+        return;
+      }
       speakIndex(cur.index + 1);
     };
     u.onerror = () => {
       const cur = state.readAloud;
-      if (cur) cur.paused = true;
+      ttsLog("onerror", { utteranceIdx: u.itemIndex });
+      if (!cur) return;
+      cur.paused = true;
+      $("#rc-play").textContent = "▶";
       updateReadStatus();
     };
     window.speechSynthesis.speak(u);
     $("#rc-play").textContent = "⏸";
+    setMediaPlaybackState("playing");
   }
 
   function pauseReadAloud() {
     const ra = state.readAloud;
-    if (!ra) return;
-    if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-      window.speechSynthesis.pause();
-      ra.paused = true;
-      $("#rc-play").textContent = "▶";
-    }
+    if (!ra || ra.paused) return;
+    // Chrome's speechSynthesis.pause() is unreliable; cancel stops audio
+    // immediately and the onend guard (cur.paused) prevents advancing.
+    ra.paused = true;
+    $("#rc-play").textContent = "▶";
+    setMediaPlaybackState("paused");
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
   }
   function resumeReadAloud() {
     const ra = state.readAloud;
     if (!ra) return;
-    if (window.speechSynthesis.paused) {
-      window.speechSynthesis.resume();
-      ra.paused = false;
-      $("#rc-play").textContent = "⏸";
-    } else {
-      // not paused but not speaking? start current
-      speakIndex(ra.index);
-    }
+    ra.paused = false;
+    $("#rc-play").textContent = "⏸";
+    // restart current sentence (pause used cancel)
+    speakIndex(ra.index);
+    setMediaPlaybackState("playing");
   }
   function togglePlayPause() {
     const ra = state.readAloud;
@@ -940,37 +1093,76 @@
       toggleSettings(true);
       return;
     }
-    if (window.speechSynthesis.paused) resumeReadAloud();
+    if (ra.paused) resumeReadAloud();
     else if (window.speechSynthesis.speaking) pauseReadAloud();
     else speakIndex(ra.index);
   }
   function nextSentence() {
     const ra = state.readAloud;
     if (!ra) return;
-    window.speechSynthesis.cancel();
     ra.paused = false;
+    ttsLog("nextSentence", { from: ra.index });
     speakIndex(ra.index + 1);
   }
   function prevSentence() {
     const ra = state.readAloud;
     if (!ra) return;
-    window.speechSynthesis.cancel();
     ra.paused = false;
+    ttsLog("prevSentence", { from: ra.index });
     speakIndex(Math.max(0, ra.index - 1));
   }
   function stopReadAloud() {
+    ttsLog("stopReadAloud");
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     setReadHighlight(null);
     state.readAloud = null;
     hideReadControls();
+    setMediaPlaybackState("none");
   }
-  function recenterReadAloud() {
+  function syncFollowButton() {
+    const btn = $("#rc-recenter");
+    if (!btn) return;
+    btn.classList.toggle("active", !!state.follow);
+    btn.title = state.follow ? "Follow: on (auto-scroll)" : "Follow: off";
+    btn.textContent = state.follow ? "📌" : "⊙";
+  }
+  function toggleFollowRead() {
+    state.follow = !state.follow;
+    saveSpeechPrefs();
+    syncFollowButton();
+    ttsLog("follow toggle", { follow: state.follow });
+    if (state.follow) followReadHighlight(true);
+  }
+  function followReadHighlight(force) {
+    if (!state.follow && !force) return;
     const ra = state.readAloud;
     if (!ra) return;
     const item = ra.items[ra.index];
-    if (item && item.node && item.node.parentElement) {
-      item.node.parentElement.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!item) return;
+    const content = $("#content");
+    if (!content) return;
+    let rect = null;
+    try {
+      let r;
+      if (item.range) {
+        r = item.range.cloneRange ? item.range.cloneRange() : item.range;
+      } else {
+        r = new Range();
+        r.setStart(item.node, Math.max(0, Math.min(item.start, item.node.nodeValue.length)));
+        r.setEnd(item.node, Math.max(0, Math.min(item.end, item.node.nodeValue.length)));
+      }
+      rect = r.getBoundingClientRect();
+    } catch (e) {}
+    if (!rect) {
+      if (item.node && item.node.parentElement) rect = item.node.parentElement.getBoundingClientRect();
     }
+    if (!rect) return;
+    const cRect = content.getBoundingClientRect();
+    // only scroll if the highlighted sentence is out of view
+    const outOfView = rect.bottom < cRect.top || rect.top > cRect.bottom;
+    if (!outOfView && !force) return;
+    const target = rect.top - cRect.top + content.scrollTop - (cRect.height * 0.25);
+    content.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
   }
   function updateReadStatus() {
     const ra = state.readAloud;
@@ -993,9 +1185,26 @@
     setupDropzone();
     setupCopyPopup();
     wireEvents();
+    setupMediaSession();
   }
 
   window.addEventListener("pagehide", savePosition);
   window.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") savePosition(); });
   boot();
+
+  // Chrome can pause or silently stop synthesis when a tab is backgrounded;
+  // resume or restart if read-aloud is still active.
+  window.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    const ra = state.readAloud;
+    ttsLog("visibilitychange: visible", { ra: !!ra });
+    if (!ra) return;
+    if (ra.paused) {
+      ttsLog("visibilitychange: resuming paused");
+      resumeReadAloud();
+    } else if (!window.speechSynthesis.speaking && ra.index + 1 < ra.items.length) {
+      ttsLog("visibilitychange: nothing playing, restarting sentence", { idx: ra.index });
+      speakIndex(ra.index);
+    }
+  });
 })();

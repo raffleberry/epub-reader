@@ -318,6 +318,7 @@ html.dark .book img { opacity: 1; }
   line-height: 1;
 }
 .read-controls button:hover { background: rgba(127,127,127,0.15); }
+.read-controls button.active { background: var(--accent); color: #fff; }
 .rc-status { font-size: 12px; color: var(--fg); margin-left: 6px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Read-aloud highlight (CSS Custom Highlight) */

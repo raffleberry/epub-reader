@@ -54,6 +54,12 @@
         <input type="range" id="volume-range" min="0" max="1" step="0.1" value="1" />
         <span id="volume-val">1.0</span>
       </label>
+      <label>Read aloud unit
+        <select id="read-unit-select">
+          <option value="sentence">Sentences</option>
+          <option value="paragraph">Paragraphs</option>
+        </select>
+      </label>
     </div>
   </aside>
 
@@ -77,10 +83,10 @@
   </div>
 
   <div id="read-controls" class="read-controls hidden">
-    <button id="rc-prev" title="Previous sentence">⏮</button>
+    <button id="rc-prev" title="Previous">⏮</button>
     <button id="rc-play" title="Play/Pause">▶</button>
-    <button id="rc-next" title="Next sentence">⏭</button>
-    <button id="rc-recenter" title="Recenter view">⊙</button>
+    <button id="rc-next" title="Next">⏭</button>
+    <button id="rc-recenter" title="Follow highlighted sentence">⊙</button>
     <button id="rc-stop" title="Stop">■</button>
     <span id="rc-status" class="rc-status"></span>
   </div>
