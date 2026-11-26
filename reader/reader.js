@@ -719,6 +719,20 @@
     state.settingsOpen = pane.classList.contains("open");
   }
 
+  // Default TTS voice: English (US) first, preferring a female-sounding voice.
+  // speechSynthesisVoice exposes no gender, so we match common female names.
+  function defaultVoice() {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    const lang = (v) => (v.lang || "").toLowerCase();
+    const enUs = voices.filter((v) => lang(v).startsWith("en-us"));
+    const en = voices.filter((v) => lang(v).startsWith("en"));
+    const female = /zira|samantha|karen|victoria|susan|moira|tessa|emily|olivia|emma|ava|isabella|mia|charlotte|amelia|harper|sofia|eva|ella|lily|chloe|zoe|maya|ruby|leah|lucy|grace|anna|kate|julie|rachel|nicole|amy|heather|michelle|sarah|jennifer|jessica|ashley|brittany|stephanie|megan|allison|hannah|abigail|elizabeth|mary|patricia|linda|barbara|carol|ruth|sharon|laura|kimberly|deborah|melissa|rebecca|cynthia|kathleen|shirley|angela|helen|brenda|paula|doris|diana|marie|theresa|evelyn|jean|christine|diane|joyce|kelly|christina|joan|cathy|mandy/i;
+    const pick = (list) => list.find((v) => female.test(v.name)) || list[0];
+    return pick(enUs) || pick(en) || voices[0];
+  }
+
   function getSelectedVoice() {
     const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
     if (state.voiceName) {
@@ -728,7 +742,7 @@
     return null;
   }
 
-  function populateVoices() {
+  async function populateVoices() {
     const sel = $("#voice-select");
     if (!sel || !window.speechSynthesis) return;
     const voices = window.speechSynthesis.getVoices();
@@ -738,6 +752,26 @@
     placeholder.value = "";
     placeholder.textContent = "— select a voice —";
     sel.appendChild(placeholder);
+    // no saved voice (or saved voice unavailable on this device): apply the
+    // default (English US female) so TTS works out of the box and the choice
+    // persists across sessions
+    let appliedDefault = false;
+    if (!state.voiceName) {
+      const dv = defaultVoice();
+      if (dv) {
+        state.voiceName = dv.name;
+        appliedDefault = true;
+      }
+    }
+    if (state.voiceName && !voices.find((v) => v.name === state.voiceName)) {
+      const dv = defaultVoice();
+      if (dv) {
+        state.voiceName = dv.name;
+        appliedDefault = true;
+      } else {
+        state.voiceName = "";
+      }
+    }
     voices.forEach((v) => {
       const opt = document.createElement("option");
       opt.value = v.name;
@@ -745,10 +779,7 @@
       if (v.name === state.voiceName) opt.selected = true;
       sel.appendChild(opt);
     });
-    if (state.voiceName && !voices.find((v) => v.name === state.voiceName)) {
-      // not found; reset
-      state.voiceName = "";
-    }
+    if (appliedDefault) await saveSpeechPrefs();
     // set sliders
     $("#rate-range").value = state.rate;
     $("#pitch-range").value = state.pitch;
@@ -987,15 +1018,15 @@
     }
   }
 
-  function startReadAloudFromSelection(sel) {
-    // validate voice; auto-pick a default if none chosen so first load plays
+  async function startReadAloudFromSelection(sel) {
+    // validate voice; auto-pick the default (English US female) if none chosen
     let voice = getSelectedVoice();
     if (!voice && window.speechSynthesis) {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices.length) {
-        voice = voices[0];
-        state.voiceName = voice.name;
-        saveSpeechPrefs();
+      const dv = defaultVoice();
+      if (dv) {
+        voice = dv;
+        state.voiceName = dv.name;
+        await saveSpeechPrefs();
       }
     }
     const items = collectItemsFromSelection(sel);
@@ -1179,13 +1210,13 @@
   async function boot() {
     await loadPrefs();
     buildZoomMenu();
-    if (window.speechSynthesis) populateVoices();
     applyZoom();
     applyDark();
     setupDropzone();
     setupCopyPopup();
-    wireEvents();
+    wireEvents();          // attach onvoiceschanged before populating voices
     setupMediaSession();
+    if (window.speechSynthesis) populateVoices();  // initial fill; handler refills on async load
   }
 
   window.addEventListener("pagehide", savePosition);
